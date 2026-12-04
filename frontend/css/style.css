@@ -12,7 +12,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.4; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 a { color: var(--m1); }
 
 /* ───── Nagłówek ───── */
@@ -183,3 +183,18 @@ table.h { border-collapse: collapse; min-width: 100%; }
 .up { color: var(--m1); } .down { color: #2e7d4f; }
 .form-col { display: flex; flex-direction: column; gap: 8px; }
 @media (max-width: 900px) { #w-grid { grid-template-columns: 1fr !important; } #w-grid .stack { order: -1; } }
+
+/* Jadłospis */
+.week-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1300px) { .week-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .week-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .week-grid { grid-template-columns: 1fr; } }
+.day-card .card-title { letter-spacing: .15em; display: flex; flex-direction: column; gap: 2px; }
+.day-card .card-title small { font-weight: 600; letter-spacing: .05em; color: var(--m1); font-size: 11px; text-transform: none; }
+.day-card.is-today { border-color: var(--m2); box-shadow: 0 0 0 2px var(--l1), var(--shadow); }
+.day-card.is-today .card-title { background: var(--l1); }
+.day-card .card-body { padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+.meal { display: flex; flex-direction: column; gap: 4px; }
+.meal span { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--d2); }
+.meal textarea { width: 100%; resize: vertical; min-height: 44px; font-size: 13px; line-height: 1.35; }
+.day-card { scroll-margin-top: 130px; }

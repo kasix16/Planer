@@ -57,6 +57,9 @@
         ],
         logs: []
       },
+      meals: {
+        weeks: {}
+      },
       weight: {
         goal: 0,
         entries: []

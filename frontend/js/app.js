@@ -323,6 +323,60 @@
     });
   }
 
+
+  // ═════════════════════ JADŁOSPIS ═════════════════════
+  const MEALS = [
+    { id: 'sniadanie', name: 'Śniadanie', icon: '🥐' },
+    { id: 'uczelnia', name: 'Na uczelnię', icon: '🎒' },
+    { id: 'obiad', name: 'Obiad', icon: '🍲' },
+    { id: 'kolacja', name: 'Kolacja', icon: '🌙' }
+  ];
+  const DAY_NAMES = ['Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota', 'Niedziela'];
+  let mealWeek = weekStart(now);
+  const addDays = (isoStr, n) => { const [y, m, d] = isoStr.split('-').map(Number); return iso(new Date(y, m - 1, d + n)); };
+  function weekPlan(key, create) {
+    const W = D().meals.weeks;
+    if (!W[key] && create) W[key] = {};
+    return W[key] || {};
+  }
+  function renderJadlospis() {
+    const plan = weekPlan(mealWeek, false);
+    const thisWeek = weekStart(now); const today = todayISO();
+    const end = addDays(mealWeek, 6);
+    const filled = Object.values(plan).filter((v) => v && String(v).trim()).length;
+    const prevKey = addDays(mealWeek, -7);
+    const prevHas = Object.values(weekPlan(prevKey, false)).some((v) => v && String(v).trim());
+    const label = mealWeek === thisWeek ? 'Ten tydzień' : mealWeek === addDays(thisWeek, 7) ? 'Następny tydzień' : mealWeek === addDays(thisWeek, -7) ? 'Poprzedni tydzień' : 'Tydzień';
+    const days = DAY_NAMES.map((dn, i) => {
+      const date = addDays(mealWeek, i);
+      const fields = MEALS.map((m) => {
+        const k = i + '|' + m.id;
+        return `<label class="meal"><span>${m.icon} ${m.name}</span>
+          <textarea class="inp" rows="2" data-meal="${k}" placeholder="—">${esc(plan[k] || '')}</textarea></label>`;
+      }).join('');
+      return `<div class="card day-card ${date === today ? 'is-today' : ''}">
+        <div class="card-title">${dn}<small>${fmtDate(date).slice(0, 5)}${date === today ? ' · dziś' : ''}</small></div>
+        <div class="card-body">${fields}</div></div>`;
+    }).join('');
+    $('#view-jadlospis').innerHTML = `
+      <div class="row-between">
+        <div class="script-title" style="text-align:left">Jadłospis</div>
+        <div class="month-nav"><button class="btn soft round" data-act="mw" data-d="-7" aria-label="Poprzedni tydzień">‹</button>
+          <div style="text-align:center;min-width:190px"><div class="month-name" style="font-size:20px;letter-spacing:.08em">${label}</div>
+          <div class="muted">${fmtDate(mealWeek)} – ${fmtDate(end)}</div></div>
+          <button class="btn soft round" data-act="mw" data-d="7" aria-label="Następny tydzień">›</button></div>
+      </div>
+      <div class="row-between section-gap">
+        <div class="muted">Zaplanowane posiłki: <b>${filled} / 28</b>. Każdy nowy tydzień zaczyna się pusty — poprzednie zostają w historii (strzałka ‹).</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${mealWeek !== thisWeek ? '<button class="btn ghost small" data-act="mw-today">Wróć do tego tygodnia</button>' : ''}
+          ${prevHas ? '<button class="btn soft small" data-act="meal-copy">Skopiuj z poprzedniego tygodnia</button>' : ''}
+          ${filled ? '<button class="btn ghost small" data-act="meal-clear">Wyczyść tydzień</button>' : ''}
+        </div>
+      </div>
+      <div class="week-grid section-gap">${days}</div>`;
+  }
+
   // ═════════════════════ TRENING ═════════════════════
   const vol = (log) => log.exercises.reduce((a, e) => a + e.sets.reduce((b, s) => b + num(s.kg) * num(s.reps), 0), 0);
   const logsSorted = () => D().gym.logs.slice().sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
@@ -545,7 +599,7 @@
   }
 
   // ═════════════════════ Nawigacja i zdarzenia ═════════════════════
-  const renders = { budzet: renderBudget, finanse: renderFinanse, nawyki: renderNawyki, trening: renderTrening, waga: renderWaga, wishlista: renderWishlista };
+  const renders = { budzet: renderBudget, finanse: renderFinanse, nawyki: renderNawyki, jadlospis: renderJadlospis, trening: renderTrening, waga: renderWaga, wishlista: renderWishlista };
   let current = 'budzet';
   function show(tab) {
     if (!renders[tab]) tab = 'budzet';
@@ -554,6 +608,7 @@
     $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + tab));
     if (location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab);
     renders[tab]();
+    if (tab === 'jadlospis' && window.innerWidth < 560) { const t = $('.day-card.is-today'); if (t) setTimeout(() => t.scrollIntoView({ block: 'start' }), 50); }
   }
   const rerender = () => renders[current]();
 
@@ -621,6 +676,15 @@
       }
       case 'del-weight': if (confirm('Usunąć ten pomiar?')) { D().weight.entries = D().weight.entries.filter((e) => e.id !== id); save(); rerender(); } break;
       case 'wrange': wRange = +el.dataset.v; rerender(); break;
+      case 'mw': mealWeek = addDays(mealWeek, +el.dataset.d); rerender(); break;
+      case 'mw-today': mealWeek = weekStart(now); rerender(); break;
+      case 'meal-copy': {
+        const cur = weekPlan(mealWeek, false);
+        if (Object.values(cur).some((v) => v && String(v).trim()) && !confirm('Zastąpić posiłki w tym tygodniu posiłkami z poprzedniego?')) return;
+        D().meals.weeks[mealWeek] = Object.assign({}, weekPlan(addDays(mealWeek, -7), false));
+        save(); rerender(); toast('Skopiowano jadłospis'); break;
+      }
+      case 'meal-clear': if (confirm('Wyczyścić wszystkie posiłki w tym tygodniu?')) { delete D().meals.weeks[mealWeek]; save(); rerender(); } break;
       case 'login': S.signIn(); break;
       case 'logout': S.signOut(); break;
     }
@@ -642,6 +706,12 @@
     if (ds.hcat !== undefined) { const h = D().habits.list.find((x) => x.id === ds.hcat); if (h) { h.cat = t.value; save(); } return; }
     if (ds.htarget !== undefined) { const h = D().habits.list.find((x) => x.id === ds.htarget); if (h) { h.target = Math.min(7, Math.max(1, num(t.value) || 1)); save(); rerender(); } return; }
     if (ds.gymex !== undefined) { gymExercise = t.value; gymExerciseManual = true; renderTrening(); return; }
+    if (ds.meal !== undefined) {
+      const p = weekPlan(mealWeek, true); const v = t.value.trim();
+      if (v) p[ds.meal] = v; else delete p[ds.meal];
+      if (!Object.keys(p).length) delete D().meals.weeks[mealWeek];
+      save(); return;
+    }
     if (ds.wgoal !== undefined) { D().weight.goal = Math.max(0, num(t.value)); save(); rerender(); return; }
     if (ds.wbought !== undefined) { const i = D().wishlist.items.find((x) => x.id === ds.wbought); if (i) { i.bought = t.checked; save(); rerender(); } return; }
   });

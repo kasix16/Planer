@@ -1,6 +1,6 @@
 # 🩷 Mój Planer
 
-Aplikacja webowa do planowania budżetu, śledzenia nawyków, treningów na siłowni i wagi — w jednym miejscu, na komputerze i telefonie.
+Aplikacja webowa do planowania budżetu, śledzenia nawyków, planowania posiłków, treningów na siłowni i wagi — w jednym miejscu, na komputerze i telefonie.
 
 **🔗 Demo:** https://kasix16.github.io/Planer/
 
@@ -15,6 +15,7 @@ Aplikacja webowa do planowania budżetu, śledzenia nawyków, treningów na sił
 | 💰 **Budżet** | Miesięczny plan vs. wykonanie dla przychodów, rachunków, wydatków, jedzenia, mody i oszczędności. Wykresy (pierścieniowy, słupkowy, kołowy) i ranking kategorii. Każdy miesiąc ma własne plany, kopiowane z poprzedniego. |
 | 🧾 **Finanse** | Dziennik transakcji z automatyczną datą. Kwoty trafiają do właściwych kategorii budżetu. |
 | ✅ **Habit Tracker** | Nawyki z celem tygodniowym, odhaczanie dni, procent realizacji i wykres dzienny. |
+| 🍽️ **Jadłospis** | Plan posiłków na cały tydzień (śniadanie, na uczelnię, obiad, kolacja). Każdy tydzień zaczyna się od nowa, poprzednie zostają w historii; można skopiować plan z poprzedniego tygodnia. |
 | 🏋️ **Trening** | Szablony treningów (serie × powtórzenia), zapis sesji z podpowiedzią ciężaru z ostatniego razu, kalendarz, historia i wykres progresji dla każdego ćwiczenia. |
 | ⚖️ **Waga** | Pomiary wagi z notatką, cel, zmiana od początku i z ostatnich 30 dni, wykres z linią celu i wyborem okresu (30 dni / 3 mies. / rok / wszystko). |
 | 🎁 **Wishlista** | Lista zakupów z priorytetem, ceną i linkiem. |
@@ -82,6 +83,10 @@ Instrukcja krok po kroku (GitHub Pages + Firebase): **[docs/SETUP.md](docs/SETUP
 | Habit Tracker | Trening |
 |---|---|
 | ![Nawyki](docs/screenshots/nawyki.png) | ![Trening](docs/screenshots/trening.png) |
+
+| Jadłospis |
+|---|
+| ![Jadłospis](docs/screenshots/jadlospis.png) |
 
 | Waga |
 |---|
