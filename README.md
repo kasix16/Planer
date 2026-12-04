@@ -2,7 +2,7 @@
 
 Aplikacja webowa do planowania budżetu, śledzenia nawyków i treningów na siłowni — w jednym miejscu, na komputerze i telefonie.
 
-**🔗 Demo:** `https://TWOJA-NAZWA.github.io/planer/` <!-- podmień na swój adres -->
+**🔗 Demo:** `https://kasix16.github.io/Planer`
 
 ![Budżet](docs/screenshots/budzet.png)
 
