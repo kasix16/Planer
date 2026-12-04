@@ -447,6 +447,70 @@
     save(); closeModal(); renderTrening(); toast('Zapisano szablon');
   }
 
+
+  // ═════════════════════ WAGA ═════════════════════
+  let wRange = 90; // dni; 0 = wszystko
+  const kg = (v) => v.toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' kg';
+  const kgDiff = (d) => (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d).toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' kg';
+  function renderWaga() {
+    const W = D().weight;
+    const list = W.entries.slice().sort((a, b) => a.date.localeCompare(b.date));
+    const first = list[0], last = list[list.length - 1];
+    const goal = num(W.goal);
+    const before = (days) => { const d = new Date(); d.setDate(d.getDate() - days); const k = iso(d); let e = null; for (const x of list) if (x.date <= k) e = x; return e; };
+    const m30 = before(30);
+    const toGoal = last && goal ? last.kg - goal : null;
+    let from = '';
+    if (wRange) { const d = new Date(); d.setDate(d.getDate() - wRange); from = iso(d); }
+    const shown = list.filter((e) => !from || e.date >= from);
+    const hist = list.slice().reverse().map((e, i, arr) => {
+      const prev = arr[i + 1];
+      return `<tr><td>${fmtDate(e.date)}</td><td class="num"><b>${kg(e.kg)}</b></td>
+        <td class="num muted">${prev ? kgDiff(e.kg - prev.kg) : '—'}</td><td>${esc(e.note || '')}</td>
+        <td style="width:30px"><button class="x" style="opacity:.7" data-act="del-weight" data-id="${e.id}" title="Usuń">×</button></td></tr>`;
+    }).join('');
+    const rb = (v, label) => `<button class="${wRange === v ? 'active' : ''}" data-act="wrange" data-v="${v}">${label}</button>`;
+    $('#view-waga').innerHTML = `
+      <div class="script-title" style="text-align:left">Waga</div>
+      <div class="kpis section-gap">
+        <div class="kpi"><div class="lbl">Aktualna waga</div><div class="val">${last ? kg(last.kg) : '—'}</div><div class="muted">${last ? fmtDate(last.date) : 'brak pomiarów'}</div></div>
+        <div class="kpi"><div class="lbl">Od początku</div><div class="val">${list.length > 1 ? kgDiff(last.kg - first.kg) : '—'}</div><div class="muted">${list.length > 1 ? 'od ' + fmtDate(first.date) : ''}</div></div>
+        <div class="kpi"><div class="lbl">Ostatnie 30 dni</div><div class="val">${m30 && m30 !== last ? kgDiff(last.kg - m30.kg) : '—'}</div><div class="muted">${m30 && m30 !== last ? 'od ' + fmtDate(m30.date) : ''}</div></div>
+        <div class="kpi"><div class="lbl">Cel</div>
+          <div class="val"><input class="inp" style="width:110px;text-align:center;font-family:var(--serif);font-size:18px" inputmode="decimal" data-wgoal="1" placeholder="np. 60" value="${goal ? String(goal).replace('.', ',') : ''}"></div>
+          <div class="muted">${toGoal === null ? 'wpisz cel (kg)' : Math.abs(toGoal) < 0.05 ? 'cel osiągnięty 🎉' : 'do celu: ' + kg(Math.abs(toGoal))}</div></div>
+      </div>
+      <div class="grid section-gap" style="grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start" id="w-grid">
+        <div class="card"><div class="card-title">Wykres wagi</div>
+          <div class="card-body" style="padding-bottom:0;text-align:center"><div class="range">${rb(30, '30 dni')}${rb(90, '3 mies.')}${rb(365, 'Rok')}${rb(0, 'Wszystko')}</div></div>
+          <div class="chart-box tall"><canvas id="ch-weight"></canvas></div></div>
+        <div class="stack">
+          <div class="card"><div class="card-title">Dodaj pomiar</div><div class="card-body">
+            <div class="form-col">
+              <input type="date" class="inp" id="wg-date" value="${todayISO()}">
+              <input class="inp" id="wg-kg" inputmode="decimal" placeholder="Waga w kg, np. 62,4">
+              <input class="inp" id="wg-note" placeholder="Notatka (opcjonalnie)">
+              <button class="btn" data-act="add-weight">+ Zapisz pomiar</button>
+            </div>
+            <div class="muted" style="margin-top:8px">Jeden pomiar na dzień — nowy wpis z tą samą datą zastąpi poprzedni.</div>
+          </div></div>
+          <div class="card"><div class="card-title">Historia</div>
+            ${list.length ? `<div style="max-height:360px;overflow-y:auto"><table class="t"><thead><tr><th>Data</th><th class="num">Waga</th><th class="num">Zmiana</th><th>Notatka</th><th></th></tr></thead><tbody>${hist}</tbody></table></div>`
+              : '<div class="empty">Dodaj pierwszy pomiar ✨</div>'}</div>
+        </div>
+      </div>`;
+    if (window.innerWidth < 900) $('#w-grid').style.gridTemplateColumns = '1fr';
+    const sets = [{ label: 'Waga', data: shown.map((e) => e.kg), borderColor: '#954063', backgroundColor: 'rgba(233,196,209,.45)', pointBackgroundColor: '#954063', pointRadius: shown.length > 60 ? 0 : 3, tension: .3, fill: true }];
+    if (goal) sets.push({ label: 'Cel', data: shown.map(() => goal), borderColor: '#b77a92', borderDash: [6, 5], borderWidth: 1.5, pointRadius: 0, fill: false });
+    chart('ch-weight', {
+      type: 'line',
+      data: { labels: shown.map((e) => fmtDate(e.date).slice(0, wRange && wRange <= 90 ? 5 : 10)), datasets: sets },
+      options: { plugins: { legend: { display: !!goal, position: 'bottom' }, emptyText: { text: list.length ? 'Brak pomiarów w tym okresie' : 'Dodaj pierwszy pomiar' },
+        tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${kg(c.raw)}` } } },
+        scales: { y: { display: shown.length > 0, grace: '5%', grid: { color: '#f5e0e8' }, ticks: { callback: (v) => v + ' kg' } }, x: { display: shown.length > 0, grid: { display: false }, ticks: { maxTicksLimit: 8 } } } }
+    });
+  }
+
   // ═════════════════════ WISHLISTA ═════════════════════
   const PRIO = ['Wysoki', 'Średni', 'Niski'];
   function renderWishlista() {
@@ -481,7 +545,7 @@
   }
 
   // ═════════════════════ Nawigacja i zdarzenia ═════════════════════
-  const renders = { budzet: renderBudget, finanse: renderFinanse, nawyki: renderNawyki, trening: renderTrening, wishlista: renderWishlista };
+  const renders = { budzet: renderBudget, finanse: renderFinanse, nawyki: renderNawyki, trening: renderTrening, waga: renderWaga, wishlista: renderWishlista };
   let current = 'budzet';
   function show(tab) {
     if (!renders[tab]) tab = 'budzet';
@@ -548,6 +612,15 @@
         save(); rerender(); break;
       }
       case 'del-wish': D().wishlist.items = D().wishlist.items.filter((i) => i.id !== id); save(); rerender(); break;
+      case 'add-weight': {
+        const v = num($('#wg-kg').value); if (v <= 0 || v > 400) { toast('Wpisz wagę w kg'); $('#wg-kg').focus(); return; }
+        const date = $('#wg-date').value || todayISO(); const W = D().weight;
+        W.entries = W.entries.filter((e) => e.date !== date);
+        W.entries.push({ id: S.uid(), date, kg: Math.round(v * 10) / 10, note: $('#wg-note').value.trim() });
+        save(); rerender(); toast('Zapisano pomiar'); break;
+      }
+      case 'del-weight': if (confirm('Usunąć ten pomiar?')) { D().weight.entries = D().weight.entries.filter((e) => e.id !== id); save(); rerender(); } break;
+      case 'wrange': wRange = +el.dataset.v; rerender(); break;
       case 'login': S.signIn(); break;
       case 'logout': S.signOut(); break;
     }
@@ -569,6 +642,7 @@
     if (ds.hcat !== undefined) { const h = D().habits.list.find((x) => x.id === ds.hcat); if (h) { h.cat = t.value; save(); } return; }
     if (ds.htarget !== undefined) { const h = D().habits.list.find((x) => x.id === ds.htarget); if (h) { h.target = Math.min(7, Math.max(1, num(t.value) || 1)); save(); rerender(); } return; }
     if (ds.gymex !== undefined) { gymExercise = t.value; gymExerciseManual = true; renderTrening(); return; }
+    if (ds.wgoal !== undefined) { D().weight.goal = Math.max(0, num(t.value)); save(); rerender(); return; }
     if (ds.wbought !== undefined) { const i = D().wishlist.items.find((x) => x.id === ds.wbought); if (i) { i.bought = t.checked; save(); rerender(); } return; }
   });
   // Enter w polach dodawania
@@ -576,24 +650,11 @@
     if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
     const t = e.target;
     if (t.dataset.newcat) { $(`[data-act="add-cat"][data-g="${t.dataset.newcat}"]`).click(); return; }
-    const map = { 'tx-amount': 'add-tx', 'tx-desc': 'add-tx', 'h-name': 'add-habit', 'h-target': 'add-habit', 'w-name': 'add-wish', 'w-price': 'add-wish', 'w-link': 'add-wish' };
+    const map = { 'tx-amount': 'add-tx', 'tx-desc': 'add-tx', 'h-name': 'add-habit', 'h-target': 'add-habit', 'w-name': 'add-wish', 'w-price': 'add-wish', 'w-link': 'add-wish', 'wg-kg': 'add-weight', 'wg-note': 'add-weight' };
     if (map[t.id]) { $(`[data-act="${map[t.id]}"]`).click(); return; }
     if (t.classList.contains('cell')) t.blur();
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
-
-  // Kopia zapasowa
-  $('#btn-export').addEventListener('click', () => {
-    const blob = new Blob([S.exportJSON()], { type: 'application/json' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `planer-kopia-${todayISO()}.json`; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000); toast('Pobrano kopię');
-  });
-  $('#btn-import').addEventListener('change', async (e) => {
-    const f = e.target.files[0]; if (!f) return;
-    if (!confirm('Zastąpić obecne dane danymi z kopii?')) { e.target.value = ''; return; }
-    try { S.importJSON(await f.text()); toast('Wczytano kopię'); } catch (err) { alert('Nie udało się wczytać pliku: ' + err.message); }
-    e.target.value = '';
-  });
 
   // Status synchronizacji
   function renderSync() {
@@ -604,7 +665,7 @@
     else html = `<span class="dot ${c.status === 'error' ? 'err' : 'ok'}"></span> ${c.status === 'saving' ? 'Zapisywanie…' : 'Zsynchronizowano'} · ${esc(c.user.email)} <button class="btn ghost small" data-act="logout">Wyloguj</button>`;
     $('#sync').innerHTML = html;
     $('#foot-note').innerHTML = c.error ? `<span style="color:var(--red)">${esc(c.error)}</span>`
-      : (!c.enabled ? 'Dane zapisują się tylko w tej przeglądarce. Rób kopię co jakiś czas albo włącz synchronizację Firebase.' : '');
+      : (!c.enabled ? 'Dane zapisują się tylko w tej przeglądarce. Włącz synchronizację Firebase, żeby mieć je na wszystkich urządzeniach.' : '');
   }
   S.onChange(() => {
     renderSync();
@@ -612,7 +673,7 @@
   });
 
   window.addEventListener('hashchange', () => show(location.hash.slice(1)));
-  window.addEventListener('resize', () => { if (current === 'trening') { const g = $('#gym-grid'); if (g) g.style.gridTemplateColumns = window.innerWidth < 900 ? '1fr' : 'minmax(0,2fr) minmax(280px,1fr)'; } });
+  window.addEventListener('resize', () => { if (current === 'waga') { const g = $('#w-grid'); if (g) g.style.gridTemplateColumns = window.innerWidth < 900 ? '1fr' : 'minmax(0,2fr) minmax(280px,1fr)'; } if (current === 'trening') { const g = $('#gym-grid'); if (g) g.style.gridTemplateColumns = window.innerWidth < 900 ? '1fr' : 'minmax(0,2fr) minmax(280px,1fr)'; } });
   renderSync();
   show(location.hash.slice(1) || 'budzet');
 })();

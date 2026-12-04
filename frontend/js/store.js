@@ -57,6 +57,10 @@
         ],
         logs: []
       },
+      weight: {
+        goal: 0,
+        entries: []
+      },
       wishlist: {
         cats: ['Moda', 'Kosmetyki', 'Elektronika', 'Dom', 'Książki', 'Prezenty', 'Inne'],
         items: []
@@ -98,13 +102,6 @@
       try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* pomiń */ }
       this.dataChanged = true;
       this.emit();
-    },
-    exportJSON() { return JSON.stringify(this.data, null, 2); },
-    importJSON(text) {
-      const obj = JSON.parse(text);
-      if (!obj || typeof obj !== 'object' || !obj.budget) throw new Error('To nie jest kopia planera.');
-      this.replace(obj);
-      this.save();
     },
     async signIn() { if (fb) await fb.signIn(); },
     async signOut() { if (fb) await fb.signOut(); }
