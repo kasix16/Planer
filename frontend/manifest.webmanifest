@@ -1,0 +1,9 @@
+{
+  "name": "Mój Planer",
+  "short_name": "Planer",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fffafc",
+  "theme_color": "#e9c4d1",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

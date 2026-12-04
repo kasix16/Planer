@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mój Planer</title>
+  <meta name="theme-color" content="#e9c4d1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Planer">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Montserrat:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">Mój Planer <span>♡</span></div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="budzet" class="active">Budżet</button>
+      <button data-tab="finanse">Finanse</button>
+      <button data-tab="nawyki">Nawyki</button>
+      <button data-tab="trening">Trening</button>
+      <button data-tab="wishlista">Wishlista</button>
+    </nav>
+    <div class="sync" id="sync"></div>
+  </header>
+
+  <main>
+    <section id="view-budzet" class="view active"></section>
+    <section id="view-finanse" class="view"></section>
+    <section id="view-nawyki" class="view"></section>
+    <section id="view-trening" class="view"></section>
+    <section id="view-wishlista" class="view"></section>
+  </main>
+
+  <footer class="foot">
+    <div>
+      <button class="btn ghost" id="btn-export">Eksportuj kopię</button>
+      <label class="btn ghost">Importuj kopię<input type="file" id="btn-import" accept="application/json" hidden></label>
+    </div>
+    <div class="muted" id="foot-note"></div>
+  </footer>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="js/vendor/chart.umd.min.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
