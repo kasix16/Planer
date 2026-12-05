@@ -114,33 +114,44 @@
 
   function groupTable(g, key) {
     const md = monthData(key); const rm = realMap(key);
-    const isBill = g.type === 'bill', isExp = g.type === 'expense', isSav = g.type === 'saving';
-    const head = isBill ? '<th>✓</th><th>Rachunek</th><th>Termin</th><th class="num">Plan</th><th class="num">Realne</th>'
-      : isSav ? '<th>Cel</th><th class="num">Plan</th><th class="num">Odłożone</th><th class="num">Brakuje</th>'
-      : isExp ? '<th>Kategoria</th><th class="num">Plan</th><th class="num">Realne</th><th class="num">Zostało</th>'
-      : '<th>Kategoria</th><th class="num">Plan</th><th class="num">Realne</th>';
-    let sp = 0, sr = 0;
+    const isBill = g.type === 'bill', isExp = g.type === 'expense', isSav = g.type === 'saving', isInc = g.type === 'income';
+    let sp = 0, sr = 0, left = 0;
     const rows = g.cats.map((c) => {
       const k = g.id + '|' + c; const plan = num(md.plans[k]); const real = rm[k] || 0; sp += plan; sr += real;
+      const rest = plan - real; if (isSav) left += Math.max(0, rest); else left += rest;
       const over = (isExp || isBill) && plan > 0 && real > plan;
       const paid = isBill && md.paid[c];
-      const del = `<button class="x" title="Usuń kategorię" data-act="del-cat" data-g="${g.id}" data-c="${esc(c)}">×</button>`;
-      const planIn = `<input class="cell" inputmode="decimal" data-plan="${esc(k)}" value="${plan ? plan.toFixed(2).replace('.', ',') : ''}" placeholder="0,00">`;
-      if (isBill) {
-        return `<tr class="${paid ? 'done' : ''}"><td class="chk"><input type="checkbox" data-paid="${esc(c)}" ${paid ? 'checked' : ''}></td>
-          <td><div class="nm"><span>${esc(c)}</span>${del}</div></td><td><input class="cell" style="text-align:center" data-due="${esc(c)}" value="${esc(D().budget.due[c] || '')}" placeholder="—"></td>
-          <td class="num">${planIn}</td><td class="num calc ${over ? 'over' : ''}">${money(real)}</td></tr>`;
-      }
-      const third = (isExp || isSav) ? `<td class="num calc ${plan - real < 0 && isExp ? 'neg' : ''}">${money(isSav ? Math.max(0, plan - real) : plan - real)}</td>` : '';
-      return `<tr><td><div class="nm"><span>${esc(c)}</span>${del}</div></td><td class="num">${planIn}</td><td class="num calc ${over ? 'over' : ''}">${money(real)}</td>${third}</tr>`;
+      const pct = plan > 0 ? Math.min(100, real / plan * 100) : (real > 0 ? 100 : 0);
+      let note = '';
+      if (plan <= 0) note = '';
+      else if (isInc) note = `<span class="tag">${real >= plan ? 'cel osiągnięty' : 'brakuje ' + money(plan - real)}</span>`;
+      else if (isSav) note = `<span class="tag">${real >= plan ? 'cel osiągnięty 🎉' : 'brakuje ' + money(plan - real)}</span>`;
+      else note = over ? `<span class="tag bad">ponad plan o ${money(real - plan)}</span>` : `<span class="tag">zostało ${money(rest)}</span>`;
+      const planIn = `<label class="plan-in" title="Plan na ten miesiąc"><input inputmode="decimal" data-plan="${esc(k)}" value="${plan ? plan.toFixed(2).replace('.', ',') : ''}" placeholder="plan" aria-label="Plan: ${esc(c)}"><span>zł</span></label>`;
+      return `<div class="crow ${over ? 'over' : ''} ${paid ? 'done' : ''}">
+        <div class="crow-top">
+          ${isBill ? `<input type="checkbox" class="crow-chk" data-paid="${esc(c)}" ${paid ? 'checked' : ''} aria-label="Opłacone: ${esc(c)}">` : ''}
+          <span class="crow-name">${esc(c)}</span>
+          ${isBill ? `<input class="due-in" data-due="${esc(c)}" value="${esc(D().budget.due[c] || '')}" placeholder="termin" aria-label="Termin: ${esc(c)}">` : ''}
+          ${planIn}
+          <button class="x" title="Usuń kategorię" data-act="del-cat" data-g="${g.id}" data-c="${esc(c)}">×</button>
+        </div>
+        <div class="crow-bot">
+          <div class="pbar ${over ? 'over' : ''} ${isInc ? 'income' : ''} ${plan <= 0 ? 'noplan' : ''}"><i style="width:${pct.toFixed(1)}%"></i></div>
+          <span class="crow-real num">${money(real)}</span>
+        </div>
+        ${note ? `<div class="crow-note">${note}</div>` : ''}
+      </div>`;
     }).join('');
-    const foot = isBill ? `<td></td><td>SUMA</td><td></td><td class="num">${money(sp)}</td><td class="num">${money(sr)}</td>`
-      : (isExp || isSav) ? `<td>SUMA</td><td class="num">${money(sp)}</td><td class="num">${money(sr)}</td><td class="num">${money(isSav ? g.cats.reduce((a, c) => a + Math.max(0, num(md.plans[g.id + '|' + c]) - (rm[g.id + '|' + c] || 0)), 0) : sp - sr)}</td>`
-      : `<td>SUMA</td><td class="num">${money(sp)}</td><td class="num">${money(sr)}</td>`;
-    return `<div class="card"><div class="card-title">${esc(g.name)}</div>
-      <table class="t"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody><tfoot><tr>${foot}</tr></tfoot></table>
+    const lbl3 = isSav ? 'Brakuje' : isInc ? 'Różnica' : 'Zostało';
+    const v3 = isInc ? sr - sp : left;
+    return `<div class="card cat-card">
+      <div class="card-title">${esc(g.name)}<span class="sum-chip num">${money(sr)}</span></div>
+      <div class="cat-list">${rows || '<div class="empty">Brak kategorii</div>'}</div>
+      <div class="cat-sum num"><div><small>Plan</small><b>${money(sp)}</b></div><div><small>${isInc ? 'Wpłynęło' : isSav ? 'Odłożone' : 'Wydane'}</small><b>${money(sr)}</b></div>
+        <div><small>${lbl3}</small><b class="${!isSav && v3 < 0 && !isInc ? 'neg' : ''}">${money(v3)}</b></div></div>
       <div class="add-row"><input class="inp" placeholder="Nowa ${isSav ? 'pozycja' : 'kategoria'}…" data-newcat="${g.id}"><button class="btn soft small" data-act="add-cat" data-g="${g.id}">+ Dodaj</button></div>
-      <div style="height:8px"></div></div>`;
+    </div>`;
   }
 
   function renderBudget() {
@@ -214,12 +225,8 @@
           <tbody>${flowRows}</tbody>
           <tfoot><tr><td>Zostało</td><td class="num ${T.leftPlan < 0 ? 'neg' : ''}">${money(T.leftPlan)}</td><td class="num ${T.leftReal < 0 ? 'neg' : ''}">${money(T.leftReal)}</td></tr></tfoot></table></div>
       </section>
-      <div class="grid g4 section-gap">
-        <div class="stack">${sec(['przychody'])}</div>
-        <div class="stack">${sec(['rachunki'])}</div>
-        <div class="stack">${sec(['wydatki'])}</div>
-        <div class="stack">${sec(['jedzenie', 'moda', 'oszczednosci'])}</div>
-      </div>
+      <h2 class="sec-h">Kategorie i plany</h2>
+      <div class="cat-masonry">${sec(['przychody', 'rachunki', 'wydatki', 'jedzenie', 'moda', 'oszczednosci'])}</div>
       <div class="card section-gap"><div class="card-title">Ranking wydatków — na co wydajesz najwięcej</div><div class="card-body"><div class="rank">${rankHtml}</div></div></div>
       <p class="muted" style="text-align:center;margin-top:14px">Plany wpisujesz w tabelach, a wydatki i przychody — przyciskiem „Dodaj wpis” albo w zakładce Finanse. Nowy miesiąc kopiuje plany z poprzedniego.</p>`;
 

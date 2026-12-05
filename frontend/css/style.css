@@ -321,3 +321,41 @@ table.h { border-collapse: collapse; min-width: 100%; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 @media (max-width: 900px) { .toast { bottom: 100px; } }
 .up { color: var(--m1); } .down { color: var(--green); }
+
+/* Kategorie budżetu — karty z listą */
+.sec-h { font-size: 18px; font-weight: 600; margin: 30px 0 14px; color: var(--text); }
+.cat-masonry { column-width: 330px; column-gap: 18px; }
+.cat-card { break-inside: avoid; margin-bottom: 18px; display: block; }
+.sum-chip { font-size: 13px; font-weight: 600; color: var(--d2); background: var(--l3); padding: 3px 10px; border-radius: 999px; }
+.cat-list { padding: 6px 12px 4px; }
+.crow { padding: 9px 8px; border-bottom: 1px solid var(--line2); border-radius: 10px; transition: background .15s; }
+.crow:last-child { border-bottom: 0; }
+.crow:hover { background: var(--l4); }
+.crow:hover .x { opacity: 1; }
+.crow-top { display: flex; align-items: center; gap: 8px; }
+.crow-name { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crow-chk { width: 18px; height: 18px; accent-color: var(--d2); cursor: pointer; flex: none; margin: 0; }
+.crow.done .crow-name { text-decoration: line-through; color: var(--m2); }
+.plan-in { display: inline-flex; align-items: center; gap: 4px; flex: none; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 0 8px 0 2px; height: 32px; }
+.plan-in:focus-within { border-color: var(--m2); box-shadow: 0 0 0 3px var(--l3); }
+.plan-in input { width: 70px; border: 0; background: transparent; text-align: right; font-weight: 600; padding: 4px 2px; font-variant-numeric: tabular-nums; }
+.plan-in input:focus { outline: none; }
+.plan-in input::placeholder { font-weight: 400; color: #b99aa8; }
+.plan-in span { font-size: 12px; color: var(--muted); }
+.due-in { width: 64px; flex: none; height: 32px; border: 1px solid var(--line); border-radius: 8px; text-align: center; font-size: 12px; background: #fff; }
+.due-in:focus { outline: none; border-color: var(--m2); box-shadow: 0 0 0 3px var(--l3); }
+.crow-bot { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.crow-bot .pbar { flex: 1; height: 6px; }
+.crow-real { font-size: 13px; font-weight: 600; min-width: 84px; text-align: right; }
+.crow.over .crow-real { color: var(--red); }
+.crow-note { margin-top: 2px; line-height: 1.2; }
+.pbar.noplan i { background: var(--l1); box-shadow: none; }
+.tag { font-size: 11px; color: var(--muted); }
+.tag.bad { color: var(--red); font-weight: 600; }
+.tag.warn { color: var(--m1); font-weight: 600; }
+.cat-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 12px 0; padding: 12px 8px; background: var(--l4); border-radius: 12px; }
+.cat-sum div { display: flex; flex-direction: column; gap: 2px; }
+.cat-sum small { font-size: 11px; color: var(--muted); }
+.cat-sum b { font-size: 14px; }
+.cat-card .add-row { padding: 12px 20px 18px; }
+@media (max-width: 600px) { .cat-masonry { column-width: auto; column-count: 1; } }
