@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Mój Planer</title>
-  <meta name="theme-color" content="#e9c4d1">
+  <meta name="theme-color" content="#fbf7f9">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Planer">
   <link rel="manifest" href="manifest.webmanifest">
@@ -12,43 +12,72 @@
   <link rel="apple-touch-icon" href="icon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Montserrat:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
-  <header class="top">
-    <div class="brand">Mój Planer <span>♡</span></div>
-    <nav class="tabs" id="tabs">
-      <button data-tab="budzet" class="active">Budżet</button>
+  <div class="app">
+    <!-- Boczne menu (komputer) -->
+    <aside class="side">
+      <div class="brand"><span class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fdf4f8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></span>Mój Planer</div>
+      <nav id="tabs" aria-label="Menu główne">
+        <span class="nav-label">Finanse</span>
+        <button data-tab="budzet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Budżet</button>
+        <button data-tab="finanse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Finanse</button>
+        <button data-tab="wishlista"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12v8H4v-8M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"/></svg>Wishlista</button>
+        <span class="nav-label">Życie</span>
+        <button data-tab="nawyki"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>Nawyki</button>
+        <button data-tab="jadlospis"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7a3 3 0 0 0 6 0V2M6 2v20M18 15V2a4 4 0 0 0-4 4v6h4M18 15v7"/></svg>Jadłospis</button>
+        <button data-tab="trening"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg>Trening</button>
+        <button data-tab="waga"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>Waga</button>
+      </nav>
+      <div class="me" id="me"></div>
+    </aside>
+
+    <div class="content">
+      <!-- Górny pasek (telefon) -->
+      <header class="mtop">
+        <div class="brand small"><span class="logo" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fdf4f8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></span>Mój Planer</div>
+        <button class="avatar-btn" id="mtop-avatar" data-act="profile" aria-label="Profil"></button>
+      </header>
+
+      <main>
+        <section id="view-budzet" class="view active"></section>
+        <section id="view-finanse" class="view"></section>
+        <section id="view-nawyki" class="view"></section>
+        <section id="view-jadlospis" class="view"></section>
+        <section id="view-trening" class="view"></section>
+        <section id="view-waga" class="view"></section>
+        <section id="view-wishlista" class="view"></section>
+        <p class="muted foot-note" id="foot-note"></p>
+      </main>
+    </div>
+  </div>
+
+  <!-- Dolny pasek (telefon) -->
+  <nav class="bottom" aria-label="Menu">
+    <button data-tab="budzet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Budżet</button>
+    <button data-tab="nawyki"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>Nawyki</button>
+    <div class="fab-wrap"><button class="fab" data-act="quick-add" aria-label="Dodaj wpis"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    <button data-tab="trening"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg>Trening</button>
+    <button data-act="more" id="more-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>Więcej</button>
+  </nav>
+  <div class="sheet" id="more" aria-hidden="true">
+    <div class="sheet-card">
       <button data-tab="finanse">Finanse</button>
-      <button data-tab="nawyki">Nawyki</button>
       <button data-tab="jadlospis">Jadłospis</button>
-      <button data-tab="trening">Trening</button>
       <button data-tab="waga">Waga</button>
       <button data-tab="wishlista">Wishlista</button>
-    </nav>
-    <div class="sync" id="sync"></div>
-  </header>
+      <button data-act="profile">Profil i synchronizacja</button>
+    </div>
+  </div>
 
-  <main>
-    <section id="view-budzet" class="view active"></section>
-    <section id="view-finanse" class="view"></section>
-    <section id="view-nawyki" class="view"></section>
-    <section id="view-jadlospis" class="view"></section>
-    <section id="view-trening" class="view"></section>
-    <section id="view-waga" class="view"></section>
-    <section id="view-wishlista" class="view"></section>
-  </main>
-
-  <footer class="foot">
-    <div class="muted" id="foot-note"></div>
-  </footer>
-
+  <input type="file" id="avatar-input" accept="image/*" hidden>
   <div class="toast" id="toast"></div>
 
   <script src="js/vendor/chart.umd.min.js"></script>
-  <script src="js/firebase-config.js"></script>
-  <script src="js/store.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/firebase-config.js?v=8"></script>
+  <script src="js/store.js?v=8"></script>
+  <script src="js/app.js?v=8"></script>
 </body>
 </html>

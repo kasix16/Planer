@@ -57,6 +57,10 @@
         ],
         logs: []
       },
+      profile: {
+        name: '',
+        avatar: ''
+      },
       meals: {
         weeks: {}
       },
@@ -162,7 +166,7 @@
 
       auth.onAuthStateChanged(a, async (user) => {
         if (unsub) { unsub(); unsub = null; }
-        Store.cloud.user = user ? { uid: user.uid, email: user.email || '', name: user.displayName || '' } : null;
+        Store.cloud.user = user ? { uid: user.uid, email: user.email || '', name: user.displayName || '', photo: user.photoURL || '' } : null;
         if (!user) { Store.cloud.status = 'signedout'; Store.emit(); return; }
         const ref = fs.doc(db, 'users', user.uid);
         try {

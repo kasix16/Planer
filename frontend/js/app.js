@@ -7,6 +7,13 @@
   const MONTHS = ['Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'];
   const DOW = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
   const PAL = ['#4a0e2e', '#702449', '#954063', '#b77a92', '#d3a1b4', '#e9c4d1', '#f5e0e8'];
+  const COINS = `<svg class="coins" width="112" height="104" viewBox="0 0 112 104" aria-hidden="true"><defs>
+    <linearGradient id="cTop" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdf4f8"/><stop offset=".55" stop-color="#e9c4d1"/><stop offset="1" stop-color="#d3a1b4"/></linearGradient>
+    <linearGradient id="cSide" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b77a92"/><stop offset=".5" stop-color="#d3a1b4"/><stop offset="1" stop-color="#954063"/></linearGradient></defs>
+    <path d="M20 82v10c0 6 16 11 36 11s36-5 36-11V82z" fill="url(#cSide)"/><ellipse cx="56" cy="82" rx="36" ry="11" fill="url(#cTop)"/>
+    <path d="M24 66v10c0 6 16 11 36 11s36-5 36-11V66z" fill="url(#cSide)"/><ellipse cx="60" cy="66" rx="36" ry="11" fill="url(#cTop)"/>
+    <path d="M18 50v10c0 6 16 11 36 11s36-5 36-11V50z" fill="url(#cSide)"/><ellipse cx="54" cy="50" rx="36" ry="11" fill="url(#cTop)"/>
+    <ellipse cx="54" cy="50" rx="22" ry="6" fill="none" stroke="#b77a92" stroke-width="2"/><ellipse cx="46" cy="46" rx="10" ry="2.5" fill="#fff" opacity=".7"/></svg>`;
   const pln = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' });
   const pctF = new Intl.NumberFormat('pl-PL', { style: 'percent', maximumFractionDigits: 0 });
   const money = (v) => pln.format(v || 0);
@@ -163,60 +170,64 @@
       : '<div class="empty">Brak wydatków w tym miesiącu — dodaj je w zakładce <b>Finanse</b>.</div>';
 
     const sec = (ids) => ids.map((id) => groupTable(G(id), key)).join('');
+    const isNow = bv.y === now.getFullYear() && bv.m === now.getMonth();
+    const nd = daysIn(bv.y, bv.m);
+    const daysLeft = isNow ? nd - now.getDate() + 1 : 0;
+    const expPlan = ['rachunki', 'wydatki', 'jedzenie', 'moda'].reduce((a, id) => a + T[id].plan, 0);
+    const pctOf = (r, p) => (p > 0 ? Math.round(r / p * 100) : 0);
+    const kpi = (label, val, plan, what) => `<div class="card kpi3d lift"><span class="k-lbl">${label}</span><span class="k-val num">${money(val)}</span>
+        <div class="pbar ${plan > 0 && val > plan && what !== 'income' ? 'over' : ''}"><i style="width:${Math.min(100, pctOf(val, plan))}%"></i></div>
+        <span class="muted">${plan > 0 ? `${pctOf(val, plan)}% z ${what === 'goal' ? 'celu' : 'planu'} ${money(plan)}` : 'Brak planu — wpisz go w tabelach niżej'}</span></div>`;
+    const perDay = isNow && daysLeft > 0 && T.leftReal > 0 ? `<span class="hero-strong">≈ ${money(T.leftReal / daysLeft)} dziennie</span>` : '';
+    const planRows = ['przychody', 'rachunki', 'wydatki', 'jedzenie', 'moda', 'oszczednosci'].map((id) => {
+      const t = T[id]; const over = id !== 'przychody' && id !== 'oszczednosci' && t.plan > 0 && t.real > t.plan;
+      return `<div class="pv-row"><span>${esc(G(id).name)}</span><div class="pbar thick ${over ? 'over' : ''} ${id === 'przychody' ? 'income' : ''}"><i style="width:${t.plan > 0 ? Math.min(100, pctOf(t.real, t.plan)) : (t.real > 0 ? 100 : 0)}%"></i></div>
+        <span class="num pv-val">${Math.round(t.real).toLocaleString('pl-PL')} / ${Math.round(t.plan).toLocaleString('pl-PL')}</span></div>`;
+    }).join('');
     $('#view-budzet').innerHTML = `
-      <div class="grid g4">
-        <div class="card month-card">
-          <div class="month-nav"><button class="btn soft round" data-act="bm" data-d="-1" aria-label="Poprzedni miesiąc">‹</button>
-            <div class="month-name" style="font-size:32px">${MONTHS[bv.m]}</div>
-            <button class="btn soft round" data-act="bm" data-d="1" aria-label="Następny miesiąc">›</button></div>
-          <div class="month-sub">• budżet ${bv.y} •</div>
-          <table class="kv">
-            <tr><td>Od</td><td>${fmtDate(key + '-01')}</td></tr>
-            <tr><td>Do</td><td>${fmtDate(key + '-' + pad(daysIn(bv.y, bv.m)))}</td></tr>
-            <tr><td>Saldo początkowe</td><td><input class="cell" style="text-align:center" inputmode="decimal" data-start="1" value="${md.start ? num(md.start).toFixed(2).replace('.', ',') : ''}" placeholder="0,00 zł"></td></tr>
-          </table>
-          <button class="btn ghost small" data-act="bm-today" style="margin-top:6px">Bieżący miesiąc</button>
+      <header class="page-head">
+        <div><span class="eyebrow">Budżet miesięczny</span><h1 class="h1">${MONTHS[bv.m]} ${bv.y}</h1></div>
+        <div class="head-actions">
+          <div class="seg"><button data-act="bm" data-d="-1" aria-label="Poprzedni miesiąc">‹</button><span>1–${nd}.${pad(bv.m + 1)}</span><button data-act="bm" data-d="1" aria-label="Następny miesiąc">›</button></div>
+          ${isNow ? '' : '<button class="btn ghost" data-act="bm-today">Bieżący miesiąc</button>'}
+          <label class="start-field">Saldo początkowe<input class="inp num" inputmode="decimal" data-start="1" value="${md.start ? num(md.start).toFixed(2).replace('.', ',') : ''}" placeholder="0,00"></label>
+          <button class="btn primary" data-act="quick-add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Dodaj wpis</button>
         </div>
-        <div class="card"><div class="card-title">Zostało do wydania</div><div class="chart-box"><canvas id="ch-left"></canvas></div></div>
-        <div class="card"><div class="card-title">Przepływy</div><div class="chart-box"><canvas id="ch-flow"></canvas></div></div>
-        <div class="card"><div class="card-title">Struktura wydatków</div><div class="chart-box"><canvas id="ch-pie"></canvas></div></div>
-      </div>
+      </header>
+      <section class="kpi-grid">
+        ${kpi('Przychody', T.przychody.real, T.przychody.plan, 'income')}
+        ${kpi('Wydatki', T.spent, expPlan, 'exp')}
+        ${kpi('Oszczędności', T.oszczednosci.real, T.oszczednosci.plan, 'goal')}
+        <div class="hero tilt">
+          <div class="hero-glow"></div>${COINS}
+          <span class="hero-lbl">Zostało do wydania</span>
+          <span class="hero-val num ${T.leftReal < 0 ? 'neg' : ''}">${money(T.leftReal)}</span>
+          <span class="hero-sub">Saldo początkowe ${money(T.start)}${isNow ? ` · ${daysLeft} ${daysLeft === 1 ? 'dzień' : 'dni'} do końca` : ''}</span>
+          ${perDay}
+        </div>
+      </section>
+      <section class="grid g3 section-gap">
+        <div class="card"><div class="card-title">Plan a wykonanie <span class="muted">zł</span></div><div class="card-body pv">${planRows}</div></div>
+        <div class="card"><div class="card-title">Struktura wydatków</div><div class="chart-box donut"><canvas id="ch-pie"></canvas></div></div>
+        <div class="card"><div class="card-title">Przepływy</div>
+          <table class="t"><thead><tr><th>Kategoria</th><th class="num">Plan</th><th class="num">Realne</th></tr></thead>
+          <tbody>${flowRows}</tbody>
+          <tfoot><tr><td>Zostało</td><td class="num ${T.leftPlan < 0 ? 'neg' : ''}">${money(T.leftPlan)}</td><td class="num ${T.leftReal < 0 ? 'neg' : ''}">${money(T.leftReal)}</td></tr></tfoot></table></div>
+      </section>
       <div class="grid g4 section-gap">
-        <div class="stack">
-          <div class="card"><div class="card-title">Przepływy</div>
-            <table class="t"><thead><tr><th>Kategoria</th><th class="num">Plan</th><th class="num">Realne</th></tr></thead>
-            <tbody>${flowRows}</tbody>
-            <tfoot><tr><td>ZOSTAŁO</td><td class="num ${T.leftPlan < 0 ? 'neg' : ''}">${money(T.leftPlan)}</td><td class="num ${T.leftReal < 0 ? 'neg' : ''}">${money(T.leftReal)}</td></tr></tfoot></table></div>
-          ${sec(['przychody'])}
-        </div>
+        <div class="stack">${sec(['przychody'])}</div>
         <div class="stack">${sec(['rachunki'])}</div>
         <div class="stack">${sec(['wydatki'])}</div>
         <div class="stack">${sec(['jedzenie', 'moda', 'oszczednosci'])}</div>
       </div>
       <div class="card section-gap"><div class="card-title">Ranking wydatków — na co wydajesz najwięcej</div><div class="card-body"><div class="rank">${rankHtml}</div></div></div>
-      <p class="muted" style="text-align:center;margin-top:14px">Plany wpisujesz tutaj, a wydatki i przychody — w zakładce <b>Finanse</b>. Nowy miesiąc kopiuje plany z poprzedniego.</p>`;
+      <p class="muted" style="text-align:center;margin-top:14px">Plany wpisujesz w tabelach, a wydatki i przychody — przyciskiem „Dodaj wpis” albo w zakładce Finanse. Nowy miesiąc kopiuje plany z poprzedniego.</p>`;
 
-    const left = Math.max(0, T.leftReal);
-    chart('ch-left', {
-      type: 'doughnut',
-      data: { labels: ['Wydane', 'Odłożone', 'Zostało'], datasets: [{ data: (T.spent + T.oszczednosci.real + left) > 0 ? [T.spent, T.oszczednosci.real, left] : [0, 0, 1], backgroundColor: ['#954063', '#d3a1b4', '#f5e0e8'], borderColor: '#fff', borderWidth: 2 }] },
-      options: { cutout: '72%', plugins: { legend: { position: 'bottom' }, tooltip: { enabled: (T.spent + T.oszczednosci.real + left) > 0, callbacks: { label: (c) => ` ${c.label}: ${money(c.raw)}` } },
-        centerText: { text: money(T.leftReal), sub: 'zostało', color: T.leftReal < 0 ? '#b3261e' : '#4a0e2e' } } }
-    });
-    const fl = ['przychody', 'rachunki', 'wydatki', 'jedzenie', 'moda', 'oszczednosci'];
-    chart('ch-flow', {
-      type: 'bar',
-      data: { labels: fl.map((id) => G(id).name), datasets: [
-        { label: 'Plan', data: fl.map((id) => T[id].plan), backgroundColor: '#e9c4d1', borderRadius: 4 },
-        { label: 'Realne', data: fl.map((id) => T[id].real), backgroundColor: '#954063', borderRadius: 4 }] },
-      options: { indexAxis: 'y', plugins: { legend: { position: 'bottom' }, emptyText: { text: 'Wpisz plany i wydatki' }, tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${money(c.raw)}` } } },
-        scales: { x: { ticks: { callback: moneyTick, maxTicksLimit: 4 }, grid: { color: '#f5e0e8' } }, y: { grid: { display: false } } } }
-    });
     const pg = ['rachunki', 'wydatki', 'jedzenie', 'moda'];
     chart('ch-pie', {
-      type: 'pie',
-      data: { labels: pg.map((id) => G(id).name), datasets: [{ data: pg.map((id) => T[id].real), backgroundColor: ['#702449', '#b77a92', '#d3a1b4', '#f5e0e8'], borderColor: '#fff', borderWidth: 2 }] },
-      options: { plugins: { legend: { position: 'right' }, emptyText: { text: 'Brak wydatków w tym miesiącu' },
+      type: 'doughnut',
+      data: { labels: pg.map((id) => G(id).name), datasets: [{ data: pg.map((id) => T[id].real), backgroundColor: ['#4a0e2e', '#954063', '#d3a1b4', '#e9c4d1'], borderColor: '#fff', borderWidth: 3, hoverOffset: 6 }] },
+      options: { cutout: '62%', plugins: { legend: { position: 'right', labels: { usePointStyle: true, pointStyle: 'rectRounded', padding: 14 } }, emptyText: { text: 'Brak wydatków w tym miesiącu' },
         tooltip: { callbacks: { label: (c) => { const s = c.dataset.data.reduce((a, b) => a + b, 0) || 1; return ` ${c.label}: ${money(c.raw)} (${pctF.format(c.raw / s)})`; } } } } }
     });
   }
@@ -580,7 +591,7 @@
       <td>${i.link ? `<a href="${esc(/^https?:\/\//i.test(i.link) ? i.link : 'https://' + i.link)}" target="_blank" rel="noopener">otwórz ↗</a>` : ''}</td>
       <td><button class="x" style="opacity:.7" data-act="del-wish" data-id="${i.id}">×</button></td></tr>`).join('');
     $('#view-wishlista').innerHTML = `
-      <div class="script-title">Wishlista</div><div class="month-sub" style="text-align:center">• rzeczy, o których marzę •</div>
+      <div class="script-title">Wishlista</div><div class="month-sub">Rzeczy, o których marzę</div>
       <div class="kpis section-gap" style="grid-template-columns:repeat(3,minmax(0,1fr))">
         <div class="kpi"><div class="lbl">Do kupienia</div><div class="val">${money(toBuy)}</div></div>
         <div class="kpi"><div class="lbl">Kupione</div><div class="val">${money(bought)}</div></div>
@@ -604,7 +615,9 @@
   function show(tab) {
     if (!renders[tab]) tab = 'budzet';
     current = tab;
-    $$('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    $$('button[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    $('#more-btn').classList.toggle('active', ['finanse', 'jadlospis', 'waga', 'wishlista'].includes(tab));
+    toggleMore(false);
     $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + tab));
     if (location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab);
     renders[tab]();
@@ -613,7 +626,8 @@
   const rerender = () => renders[current]();
 
   document.addEventListener('click', (e) => {
-    const tabBtn = e.target.closest('#tabs button'); if (tabBtn) { show(tabBtn.dataset.tab); return; }
+    const tabBtn = e.target.closest('button[data-tab]'); if (tabBtn) { if (tabBtn.dataset.tab !== current) window.scrollTo(0, 0); show(tabBtn.dataset.tab); return; }
+    if (e.target.id === 'more') { toggleMore(false); return; }
     const el = e.target.closest('[data-act]'); if (!el) return;
     const a = el.dataset.act; const id = el.dataset.id;
     const B = D().budget;
@@ -685,6 +699,13 @@
         save(); rerender(); toast('Skopiowano jadłospis'); break;
       }
       case 'meal-clear': if (confirm('Wyczyścić wszystkie posiłki w tym tygodniu?')) { delete D().meals.weeks[mealWeek]; save(); rerender(); } break;
+      case 'more': toggleMore(); break;
+      case 'quick-add': toggleMore(false); show('finanse'); window.scrollTo(0, 0); setTimeout(() => { const a = $('#tx-amount'); if (a) a.focus(); }, 60); break;
+      case 'profile': toggleMore(false); openProfile(); break;
+      case 'avatar-pick': $('#avatar-input').click(); break;
+      case 'avatar-remove': D().profile.avatar = ''; save(); renderMe(); openProfile(); break;
+      case 'avatar-google': if (S.cloud.user && S.cloud.user.photo) { D().profile.avatar = S.cloud.user.photo; save(); renderMe(); openProfile(); } break;
+      case 'profile-save': { const n = $('#pf-name'); D().profile.name = n ? n.value.trim().slice(0, 40) : ''; save(); renderMe(); closeModal(); toast('Zapisano profil'); break; }
       case 'login': S.signIn(); break;
       case 'logout': S.signOut(); break;
     }
@@ -724,26 +745,75 @@
     if (map[t.id]) { $(`[data-act="${map[t.id]}"]`).click(); return; }
     if (t.classList.contains('cell')) t.blur();
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeModal(); toggleMore(false); } });
 
-  // Status synchronizacji
-  function renderSync() {
-    const c = S.cloud; let html = '';
-    if (!c.enabled) html = '<span class="dot"></span> Zapis w tej przeglądarce';
-    else if (c.status === 'connecting') html = '<span class="dot"></span> Łączenie…';
-    else if (!c.user) html = '<button class="btn small" data-act="login">Zaloguj przez Google</button>';
-    else html = `<span class="dot ${c.status === 'error' ? 'err' : 'ok'}"></span> ${c.status === 'saving' ? 'Zapisywanie…' : 'Zsynchronizowano'} · ${esc(c.user.email)} <button class="btn ghost small" data-act="logout">Wyloguj</button>`;
-    $('#sync').innerHTML = html;
+  // ═════════════════════ Profil, awatar i synchronizacja ═════════════════════
+  function displayName() { const p = D().profile; return p.name || (S.cloud.user && S.cloud.user.name) || 'Mój profil'; }
+  function avatarHTML(cls) {
+    const a = D().profile.avatar;
+    if (a) return `<img class="avatar ${cls || ''}" src="${esc(a)}" alt="">`;
+    return `<span class="avatar ${cls || ''} initial" aria-hidden="true">${esc((displayName()[0] || '♡').toUpperCase())}</span>`;
+  }
+  function syncLine() {
+    const c = S.cloud;
+    if (!c.enabled) return '<span class="dot"></span>Zapis w tej przeglądarce';
+    if (c.status === 'connecting') return '<span class="dot"></span>Łączenie…';
+    if (!c.user) return '<span class="dot"></span>Niezalogowana';
+    if (c.status === 'error') return '<span class="dot err"></span>Błąd synchronizacji';
+    return `<span class="dot ok"></span>${c.status === 'saving' ? 'Zapisywanie…' : 'Zsynchronizowano'}`;
+  }
+  function renderMe() {
+    const c = S.cloud;
+    $('#me').innerHTML = `<button class="me-card" data-act="profile" aria-label="Profil">${avatarHTML()}
+        <span class="me-txt"><b>${esc(displayName())}</b><small>${syncLine()}</small></span></button>
+      ${c.enabled && !c.user && c.status !== 'connecting' ? '<button class="btn primary small full" data-act="login">Zaloguj przez Google</button>' : ''}`;
+    $('#mtop-avatar').innerHTML = avatarHTML('sm');
     $('#foot-note').innerHTML = c.error ? `<span style="color:var(--red)">${esc(c.error)}</span>`
       : (!c.enabled ? 'Dane zapisują się tylko w tej przeglądarce. Włącz synchronizację Firebase, żeby mieć je na wszystkich urządzeniach.' : '');
   }
+  function openProfile() {
+    const c = S.cloud; const p = D().profile;
+    modal(`<div class="card-title">Profil</div><div class="card-body profile">
+      <div class="pf-top">${avatarHTML('lg')}
+        <div class="pf-actions">
+          <button class="btn primary" data-act="avatar-pick">${p.avatar ? 'Zmień zdjęcie' : 'Dodaj zdjęcie'}</button>
+          ${p.avatar ? '<button class="btn ghost" data-act="avatar-remove">Usuń zdjęcie</button>' : ''}
+          ${c.user && c.user.photo && p.avatar !== c.user.photo ? '<button class="btn ghost" data-act="avatar-google">Użyj zdjęcia z Google</button>' : ''}
+          <span class="muted">Zdjęcie zostaje w Twoich danych (przeglądarka / Twoja baza Firebase) — nie trafia na GitHuba.</span>
+        </div></div>
+      <label class="field">Imię<input class="inp" id="pf-name" maxlength="40" value="${esc(p.name || '')}" placeholder="${esc((c.user && c.user.name) || 'np. Kasia')}"></label>
+      <div class="pf-sync"><div><b>Synchronizacja</b><div class="muted">${syncLine()}${c.user ? ' · ' + esc(c.user.email) : ''}</div></div>
+        ${!c.enabled ? '<span class="muted">Wyłączona — uzupełnij js/firebase-config.js</span>'
+          : c.user ? '<button class="btn ghost" data-act="logout">Wyloguj</button>' : '<button class="btn primary" data-act="login">Zaloguj przez Google</button>'}</div>
+      <div class="row-between"><span></span><div style="display:flex;gap:8px"><button class="btn ghost" data-act="close-modal">Zamknij</button><button class="btn primary" data-act="profile-save">Zapisz</button></div></div>
+    </div>`);
+  }
+  // Zdjęcie: przycinamy do kwadratu 256×256 i zapisujemy jako JPEG (ok. 15–30 kB).
+  $('#avatar-input').addEventListener('change', (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const url = URL.createObjectURL(f); const img = new Image();
+    img.onload = () => {
+      const s = Math.min(img.naturalWidth, img.naturalHeight); const c = document.createElement('canvas'); c.width = c.height = 256;
+      c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 3, s, s, 0, 0, 256, 256);
+      URL.revokeObjectURL(url);
+      const nameInp = $('#pf-name'); if (nameInp) D().profile.name = nameInp.value.trim().slice(0, 40);
+      D().profile.avatar = c.toDataURL('image/jpeg', 0.85); save(); renderMe(); openProfile(); toast('Zapisano zdjęcie');
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); toast('Nie udało się wczytać zdjęcia — spróbuj JPG lub PNG'); };
+    img.src = url;
+  });
+  function toggleMore(force) {
+    const m = $('#more'); const open = force === undefined ? !m.classList.contains('open') : force;
+    m.classList.toggle('open', open); m.setAttribute('aria-hidden', open ? 'false' : 'true');
+  }
+
   S.onChange(() => {
-    renderSync();
+    renderMe();
     if (S.dataChanged) { S.dataChanged = false; const m = $('#modal'); if (!m || !m.classList.contains('open')) rerender(); }
   });
 
   window.addEventListener('hashchange', () => show(location.hash.slice(1)));
   window.addEventListener('resize', () => { if (current === 'waga') { const g = $('#w-grid'); if (g) g.style.gridTemplateColumns = window.innerWidth < 900 ? '1fr' : 'minmax(0,2fr) minmax(280px,1fr)'; } if (current === 'trening') { const g = $('#gym-grid'); if (g) g.style.gridTemplateColumns = window.innerWidth < 900 ? '1fr' : 'minmax(0,2fr) minmax(280px,1fr)'; } });
-  renderSync();
+  renderMe();
   show(location.hash.slice(1) || 'budzet');
 })();
