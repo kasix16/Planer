@@ -1,6 +1,6 @@
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-const { setup, plain } = require('./helpers/env');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { setup, plain } from '../helpers/env.js';
 
 const tx = (id, date, group, cat, amount) => ({ id, date, group, cat, amount });
 const heroValue = (env) => env.text('.hero-val');
@@ -188,4 +188,47 @@ test('przycisk „Dodaj wpis” przenosi do Finansów', (t) => {
   env.act('quick-add');
   assert.ok(env.$('#view-finanse').classList.contains('active'));
   assert.equal(env.window.location.hash, '#finanse');
+});
+
+test('zmiana nazwy kategorii z poziomu karty przenosi plan i wpisy', (t) => {
+  const env = setup({ prompt: '  Sneakersy ', data: { budget: { tx: [tx('1', '2026-03-02', 'moda', 'Buty', 150)], months: { '2026-03': { start: 0, plans: { 'moda|Buty': 200 }, paid: {} } } } } });
+  t.after(() => env.close());
+  env.act('ren-cat', '[data-g="moda"][data-c="Buty"]');
+  assert.equal(env.prompts[0][1], 'Buty', 'podpowiedź = obecna nazwa');
+  assert.equal(env.toast(), 'Zmieniono na „Sneakersy”');
+  const B = env.saved().budget;
+  assert.ok(B.groups.find((g) => g.id === 'moda').cats.includes('Sneakersy'));
+  assert.equal(B.months['2026-03'].plans['moda|Sneakersy'], 200);
+  assert.equal(B.tx[0].cat, 'Sneakersy');
+  assert.equal(env.$('[data-plan="moda|Sneakersy"]').value, '200,00');
+});
+
+test('zmiana nazwy: anulowanie i duplikat', (t) => {
+  const cancel = setup({ prompt: null }); t.after(() => cancel.close());
+  cancel.act('ren-cat', '[data-g="moda"][data-c="Buty"]');
+  assert.ok(cancel.data.budget.groups.find((g) => g.id === 'moda').cats.includes('Buty'));
+  assert.equal(cancel.saved(), null, 'nic nie zapisano');
+
+  const dup = setup({ prompt: 'Ubrania' }); t.after(() => dup.close());
+  dup.act('ren-cat', '[data-g="moda"][data-c="Buty"]');
+  assert.equal(dup.toast(), 'Taka kategoria już jest');
+});
+
+test('usunięta kategoria z wpisami jest widoczna i można ją przywrócić', (t) => {
+  const env = setup({ data: { budget: { tx: [tx('1', '2026-03-02', 'moda', 'Buty', 150), tx('2', '2026-03-03', 'moda', 'Buty', 50)] } } });
+  t.after(() => env.close());
+  env.act('del-cat', '[data-g="moda"][data-c="Buty"]');
+  assert.match(env.confirms[0], /Ma 2 wpisów w Finansach/);
+
+  const card = env.$('[data-newcat="moda"]').closest('.cat-card');
+  const orphan = card.querySelector('.crow.orphan');
+  assert.ok(orphan, 'wiersz usuniętej kategorii');
+  assert.match(env.text(orphan), /Buty \(usunięta\).*200,00 zł/);
+  assert.equal(env.text(card.querySelector('.sum-chip')), '200,00 zł', 'suma karty zgadza się z wpisami');
+  assert.match(env.text(card.querySelector('.cat-sum')), /Zostało-200,00 zł/);
+
+  env.act('restore-cat', '[data-g="moda"][data-c="Buty"]');
+  assert.equal(env.toast(), 'Przywrócono „Buty”');
+  assert.ok(env.saved().budget.groups.find((g) => g.id === 'moda').cats.includes('Buty'));
+  assert.equal(card.ownerDocument.querySelector('.crow.orphan'), null);
 });

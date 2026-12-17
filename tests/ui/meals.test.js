@@ -1,6 +1,6 @@
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-const { setup, plain } = require('./helpers/env');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { setup, plain } from '../helpers/env.js';
 
 const WEEK = '2026-03-16'; // poniedziałek tygodnia z 18.03.2026
 const PREV = '2026-03-09';

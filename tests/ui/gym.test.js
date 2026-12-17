@@ -1,6 +1,6 @@
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-const { setup, plain } = require('./helpers/env');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { setup, plain } from '../helpers/env.js';
 
 const TPL = { id: 't1', name: 'push day', emoji: '💪', exercises: [
   { name: 'Wyciskanie', sets: 3, reps: '8' },

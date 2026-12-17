@@ -1,6 +1,6 @@
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-const { setup } = require('./helpers/env');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { setup } from '../helpers/env.js';
 
 const activeView = (env) => env.$('.view.active').id;
 
@@ -81,4 +81,66 @@ test('każda zmiana trafia do localStorage', (t) => {
   env.fill('#w-name', 'Książka');
   env.act('add-wish');
   assert.equal(env.saved().wishlist.items[0].name, 'Książka');
+});
+
+test('status offline w panelu profilu', (t) => {
+  const env = setup(); t.after(() => env.close());
+  Object.defineProperty(env.window.navigator, 'onLine', { configurable: true, get: () => false });
+  env.window.dispatchEvent(new env.window.Event('offline'));
+  assert.match(env.text('#me'), /Offline — zapis lokalny/);
+  Object.defineProperty(env.window.navigator, 'onLine', { configurable: true, get: () => true });
+  env.window.dispatchEvent(new env.window.Event('online'));
+  assert.match(env.text('#me'), /Zapis w tej przeglądarce/);
+});
+
+test('zalogowana osoba: status, zdjęcie z Google i wylogowanie', (t) => {
+  const env = setup(); t.after(() => env.close());
+  let out = 0;
+  Object.assign(env.store.cloud, { enabled: true, status: 'synced', user: { uid: 'u', email: 'ala@example.com', name: 'Ala', photo: 'https://example.com/a.jpg' } });
+  env.store.signOut = async () => { out++; };
+  env.store.emit();
+  assert.match(env.text('#me'), /Ala.*Zsynchronizowano/);
+  env.act('profile');
+  assert.match(env.text('#modal'), /ala@example\.com/);
+  env.act('avatar-google');
+  assert.equal(env.saved().profile.avatar, 'https://example.com/a.jpg');
+  env.act('logout');
+  assert.equal(out, 1);
+});
+
+test('niezalogowana z włączoną synchronizacją widzi przycisk logowania', (t) => {
+  const env = setup(); t.after(() => env.close());
+  let ins = 0; env.store.signIn = async () => { ins++; };
+  Object.assign(env.store.cloud, { enabled: true, status: 'signedout', user: null });
+  env.store.emit();
+  env.act('login');
+  assert.equal(ins, 1);
+  assert.equal(env.text('#foot-note'), '');
+});
+
+test('kliknięcie w tło menu „Więcej” i w tło okna je zamyka', (t) => {
+  const env = setup({ hash: 'trening' }); t.after(() => env.close());
+  env.act('more');
+  env.$('#more').click();
+  assert.ok(!env.$('#more').classList.contains('open'));
+  env.act('start-wo', '[data-id="tpl-back"]');
+  env.$('#modal').click();
+  assert.ok(!env.$('#modal').classList.contains('open'));
+});
+
+test('zmiana rozmiaru okna przełącza układ na jedną kolumnę', (t) => {
+  const env = setup({ hash: 'waga' }); t.after(() => env.close());
+  env.window.innerWidth = 500;
+  env.window.dispatchEvent(new env.window.Event('resize'));
+  assert.equal(env.$('#w-grid').style.gridTemplateColumns, '1fr');
+  env.tab('trening');
+  env.window.dispatchEvent(new env.window.Event('resize'));
+  assert.equal(env.$('#gym-grid').style.gridTemplateColumns, '1fr');
+});
+
+test('zmiana adresu (#) przełącza zakładkę', (t) => {
+  const env = setup(); t.after(() => env.close());
+  env.window.location.hash = '#nawyki';
+  env.window.dispatchEvent(new env.window.HashChangeEvent('hashchange'));
+  assert.ok(env.$('#view-nawyki').classList.contains('active'));
 });
