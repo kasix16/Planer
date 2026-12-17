@@ -1,0 +1,14 @@
+{
+  "name": "planer",
+  "private": true,
+  "description": "Mój Planer — testy frontendu",
+  "scripts": {
+    "test": "node --test \"tests/**/*.test.js\""
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
