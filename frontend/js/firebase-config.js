@@ -1,6 +1,7 @@
 // Konfiguracja Firebase (synchronizacja między urządzeniami).
 // Te klucze mogą być publiczne — dane chronią reguły bazy (backend/firestore.rules).
-window.FIREBASE_CONFIG = {
+// Zostaw puste wartości, żeby aplikacja działała tylko lokalnie.
+export const firebaseConfig = {
   apiKey: "AIzaSyCiIrdzRXc93yt1H4Zu_XkiNAoVe9Xbr2s",
   authDomain: "planer-5955f.firebaseapp.com",
   projectId: "planer-5955f",

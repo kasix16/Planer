@@ -1,14 +1,26 @@
 {
   "name": "planer",
   "private": true,
-  "description": "Mój Planer — testy frontendu",
+  "description": "Mój Planer — narzędzia deweloperskie (testy, lint, build)",
+  "type": "module",
   "scripts": {
-    "test": "node --test \"tests/**/*.test.js\""
+    "test": "node --test \"tests/unit/**/*.test.js\" \"tests/ui/**/*.test.js\"",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"frontend/js/**\" --test-coverage-include=\"scripts/**\" --test-coverage-exclude=\"frontend/js/vendor/**\" --test-coverage-exclude=\"frontend/js/main.js\" --test-coverage-exclude=\"frontend/js/firebase-config.js\" --test-coverage-lines=90 --test-coverage-branches=85 --test-coverage-functions=90 \"tests/unit/**/*.test.js\" \"tests/ui/**/*.test.js\"",
+    "test:rules": "firebase emulators:exec --config backend/firebase.json --only firestore --project demo-planer \"node --test tests/rules/*.test.js\"",
+    "lint": "eslint .",
+    "build": "node scripts/build.mjs",
+    "check": "npm run lint && npm run test:coverage"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "eslint": "^10.0.0",
+    "firebase": "^13.5.1",
+    "firebase-tools": "^16.0.0",
+    "globals": "^17.0.0",
     "jsdom": "^26.1.0"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   }
 }

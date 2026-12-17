@@ -25,8 +25,9 @@ Dodatkowo:
 - 📴 Działa bez konta — dane zapisywane lokalnie w przeglądarce
 - 👤 **Profil z awatarem** — własne zdjęcie (przycinane i zmniejszane w przeglądarce) albo zdjęcie z konta Google
 - 🎨 Interfejs z akcentami 3D: warstwowe cienie, karta salda w perspektywie, menu boczne na komputerze i dolny pasek na telefonie
-- 📱 **PWA** — można dodać do ekranu głównego telefonu
-- 🚀 Automatyczne wdrażanie na GitHub Pages przez GitHub Actions
+- 📱 **PWA z trybem offline** — można dodać do ekranu głównego telefonu; dzięki service workerowi otwiera się też bez internetu
+- 🔄 **Synchronizacja bez utraty danych** — zmiany z kilku urządzeń (także robione offline) są scalane, a nie nadpisywane
+- 🚀 Automatyczne wdrażanie na GitHub Pages przez GitHub Actions — tylko gdy lint i testy przejdą
 
 ## Technologie
 
@@ -35,7 +36,8 @@ Dodatkowo:
 | Frontend | HTML5, CSS3 (Grid, Flexbox, zmienne CSS, transformacje 3D, RWD), JavaScript (ES2020, bez frameworka), Canvas API (obróbka awatara) |
 | Wykresy | Chart.js |
 | Backend (BaaS) | Firebase Authentication (Google), Cloud Firestore, Firestore Security Rules |
-| Hosting / CI/CD | GitHub Pages, GitHub Actions |
+| Hosting / CI/CD | GitHub Pages, GitHub Actions, service worker (offline) |
+| Jakość | `node:test` + jsdom (testy jednostkowe i interfejsu), pokrycie kodu, ESLint, emulator Firestore (testy reguł) |
 
 ## Architektura
 
@@ -53,17 +55,23 @@ Więcej: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 ## Struktura repozytorium
 
 ```
-.github/workflows/   CI/CD — publikacja frontendu na GitHub Pages
-frontend/            aplikacja (HTML, CSS, JS)
+.github/workflows/ci.yml  CI/CD — lint, testy, testy reguł, potem publikacja na GitHub Pages
+frontend/                 aplikacja (HTML, CSS, JS — moduły ES, bez frameworka)
   ├─ index.html
+  ├─ sw.js                service worker (tryb offline)
   ├─ css/style.css
   └─ js/
-     ├─ app.js              logika modułów i widoków
-     ├─ store.js            warstwa danych: localStorage + synchronizacja z Firestore
+     ├─ main.js             punkt wejścia
+     ├─ app.js              nawigacja i obsługa zdarzeń
      ├─ firebase-config.js  konfiguracja projektu Firebase
+     ├─ core/               dane (store), synchronizacja (sync, cloud), UI, funkcje pomocnicze
+     ├─ logic/              obliczenia budżetu (czyste funkcje)
+     ├─ views/              widoki: budżet, finanse, nawyki, jadłospis, trening, waga, wishlista, profil
      └─ vendor/             Chart.js
-backend/             konfiguracja Firebase: reguły bezpieczeństwa Firestore
-docs/                dokumentacja i zrzuty ekranu
+scripts/build.mjs         przygotowanie wdrożenia z automatycznym wersjonowaniem plików
+tests/                    unit/ (logika), ui/ (strona w jsdom), rules/ (reguły Firestore)
+backend/                  konfiguracja Firebase: reguły bezpieczeństwa Firestore
+docs/                     dokumentacja i zrzuty ekranu
 ```
 
 ## Uruchomienie lokalnie
@@ -75,6 +83,20 @@ python3 -m http.server 8000
 ```
 
 Bez uzupełnionego `firebase-config.js` aplikacja działa w trybie lokalnym.
+Na `localhost` service worker jest wyłączony, żeby zmiany w kodzie było widać od razu.
+
+## Testy i jakość kodu
+
+```bash
+npm install
+npm test               # testy jednostkowe i interfejsu (jsdom)
+npm run test:coverage  # to samo + raport pokrycia (progi: 90% linii, 85% gałęzi, 90% funkcji)
+npm run lint           # ESLint
+npm run test:rules     # reguły Firestore na emulatorze (wymaga Javy 25+)
+npm run build          # wersja do wdrożenia w dist/ (pliki z ?v=<commit>)
+```
+
+Wszystko to uruchamia GitHub Actions przy każdym pushu; strona jest publikowana tylko wtedy, gdy wszystko przejdzie.
 
 ## Wdrożenie
 

@@ -9,7 +9,7 @@
    - **Create repository**
 3. Wgraj pliki — jeden z dwóch sposobów:
    - **Przez przeglądarkę:** na stronie repozytorium kliknij **uploading an existing file**, przeciągnij zawartość rozpakowanego folderu (`frontend`, `backend`, `docs`, `README.md`) → **Commit changes**.
-     Folder `.github` (ukryty) dodaj osobno: **Add file → Create new file**, wpisz nazwę `.github/workflows/deploy.yml` i wklej zawartość tego pliku z paczki.
+     Folder `.github` (ukryty) dodaj osobno: **Add file → Create new file**, wpisz nazwę `.github/workflows/ci.yml` i wklej zawartość tego pliku z paczki.
    - **Przez terminal (git):**
      ```bash
      cd planer
@@ -21,7 +21,7 @@
      git push -u origin main
      ```
 4. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
-5. Zakładka **Actions** — po chwili workflow „Deploy frontend to GitHub Pages” zaświeci się na zielono.
+5. Zakładka **Actions** — po chwili workflow „CI / Deploy” zaświeci się na zielono (najpierw lint i testy, potem wdrożenie).
    Strona będzie pod adresem `https://TWOJA-NAZWA.github.io/planer/`.
 
 Każda zmiana w folderze `frontend/` na gałęzi `main` publikuje się automatycznie.
@@ -56,7 +56,7 @@ Dzięki temu te same dane zobaczysz na telefonie i komputerze.
 4. Na GitHubie otwórz plik `frontend/js/firebase-config.js` → ikonka ołówka (Edit) → wklej wartości w odpowiednie miejsca, np.:
 
    ```js
-   window.FIREBASE_CONFIG = {
+   export const firebaseConfig = {
      apiKey: "AIza...",
      authDomain: "moj-planer.firebaseapp.com",
      projectId: "moj-planer",
@@ -84,6 +84,11 @@ cd backend
 cp .firebaserc.example .firebaserc   # wpisz w nim ID swojego projektu
 firebase deploy --only firestore:rules
 ```
+
+> **Aktualizacja do wersji z podziałem danych na dokumenty:** najpierw opublikuj nowe reguły
+> (`backend/firestore.rules`), dopiero potem wypchnij nową wersję strony. Stare reguły pozwalają
+> zapisywać tylko `users/{uid}`, więc nowa wersja dostałaby błąd „Baza odrzuciła zapis”.
+> Dane ze starego dokumentu zostaną przeniesione automatycznie przy pierwszym logowaniu.
 
 ---
 

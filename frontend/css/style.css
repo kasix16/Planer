@@ -359,3 +359,8 @@ table.h { border-collapse: collapse; min-width: 100%; }
 .cat-sum b { font-size: 14px; }
 .cat-card .add-row { padding: 12px 20px 18px; }
 @media (max-width: 600px) { .cat-masonry { column-width: auto; column-count: 1; } }
+/* Kategorie: zmiana nazwy i wpisy z usuniętych kategorii */
+.x.ren { font-size: 14px; }
+.x.ren:hover { color: var(--d2); background: var(--l4); }
+.crow.orphan .crow-name { color: var(--m2); font-style: italic; }
+.crow.orphan .btn { flex: none; }
