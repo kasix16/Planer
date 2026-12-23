@@ -15,14 +15,19 @@ export function memoryStorage(init = {}) {
  * Jedna „baza” może być współdzielona przez kilka „urządzeń” (fakeSdk(db)).
  */
 export function fakeDb() {
-  return { docs: new Map(), listeners: new Set(), writes: 0 };
+  // fail: kolejka błędów — kolejne operacje (getDocs/getDoc/commit) rzucą je po kolei.
+  return { docs: new Map(), listeners: new Set(), writes: 0, fail: [], tokenRefreshes: 0 };
 }
 
 export function fakeSdk(db, { user = null } = {}) {
   let authCb = null;
+  const authObj = {
+    get currentUser() { return auth.current && { ...auth.current, getIdToken: async (force) => { if (force) db.tokenRefreshes++; return 'token'; } }; }
+  };
+  const failIfQueued = () => { if (db.fail.length) throw db.fail.shift(); };
   const auth = {
     current: user,
-    getAuth: () => ({}),
+    getAuth: () => authObj,
     GoogleAuthProvider: class {},
     signInWithPopup: async () => { auth.current = user || { uid: 'u1', email: 'a@b.c', displayName: 'Ala', photoURL: '' }; await authCb(auth.current); },
     signInWithRedirect: async () => {},
@@ -41,14 +46,14 @@ export function fakeSdk(db, { user = null } = {}) {
     getFirestore: () => ({}),
     collection: (_db, ...parts) => ({ path: parts.join('/') }),
     doc: (a, ...parts) => ({ path: (a.path ? [a.path, ...parts] : parts).join('/') }),
-    getDocs: async (col) => snapOf(col.path),
-    getDoc: async (ref) => ({ exists: () => db.docs.has(pathOf(ref)), data: () => db.docs.get(pathOf(ref)) }),
+    getDocs: async (col) => { failIfQueued(); return snapOf(col.path); },
+    getDoc: async (ref) => (failIfQueued(), { exists: () => db.docs.has(pathOf(ref)), data: () => db.docs.get(pathOf(ref)) }),
     writeBatch: () => {
       const ops = [];
       return {
         set: (ref, v) => ops.push(() => db.docs.set(pathOf(ref), v)),
         delete: (ref) => ops.push(() => db.docs.delete(pathOf(ref))),
-        commit: async () => { ops.forEach((op) => op()); db.writes++; notify(); }
+        commit: async () => { failIfQueued(); ops.forEach((op) => op()); db.writes++; notify(); }
       };
     },
     onSnapshot: (col, cb) => { const l = { prefix: col.path, cb }; db.listeners.add(l); return () => db.listeners.delete(l); }
