@@ -145,9 +145,69 @@ test('logowanie i wylogowanie aktualizują status i użytkownika', async () => {
   assert.equal(A.store.cloud.status, 'signedout');
 });
 
+const fbError = (code, msg = '') => Object.assign(new Error(msg || code), { code });
+
+test('odmowa dostępu przy zapisie: odświeża logowanie i ponawia — błąd znika', async (t) => {
+  const logs = t.mock.method(console, 'error', () => {});
+  const db = fakeDb();
+  const A = await device(db);
+  db.fail.push(fbError('permission-denied', 'Missing or insufficient permissions.'));
+  await A.edit((d) => { d.weight.goal = 60; }, 2000);
+  assert.equal(db.tokenRefreshes, 1, 'token odświeżony');
+  assert.equal(A.store.cloud.status, 'synced');
+  assert.equal(A.store.cloud.error, '');
+  assert.ok(db.docs.has('users/u1/sections/weight'), 'zapis po ponowieniu się udał');
+  assert.match(logs.mock.calls[0].arguments[0], /^\[Planer\] zapis — odmowa dostępu/);
+});
+
+test('odmowa dostępu przy pierwszym odczycie też jest ponawiana', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const db = fakeDb();
+  db.fail.push(fbError('permission-denied'));
+  const A = await device(db);
+  assert.equal(db.tokenRefreshes, 1);
+  assert.equal(A.store.cloud.status, 'synced');
+});
+
+test('powtórna odmowa dostępu: konkretny komunikat i przyczyna w konsoli', async (t) => {
+  const logs = t.mock.method(console, 'error', () => {});
+  const db = fakeDb();
+  const A = await device(db);
+  db.fail.push(fbError('permission-denied', 'Missing or insufficient permissions.'), fbError('permission-denied', 'Missing or insufficient permissions.'));
+  await A.edit((d) => { d.weight.goal = 60; }, 2000);
+  assert.equal(db.tokenRefreshes, 1, 'tylko jedna próba odświeżenia');
+  assert.equal(A.store.cloud.status, 'error');
+  assert.match(A.store.cloud.error, /Baza odmówiła dostępu.*zaloguj ponownie/);
+  const last = logs.mock.calls.at(-1).arguments;
+  assert.equal(last[0], '[Planer] zapis:');
+  assert.equal(last[1], 'permission-denied');
+  assert.equal(last[2], 'Missing or insufficient permissions.');
+});
+
+test('za duże dane i brak internetu — osobne komunikaty, bez ponawiania', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const db = fakeDb();
+  const A = await device(db);
+  db.fail.push(fbError('invalid-argument', 'Document cannot be written because its size (1,200,000 bytes) exceeds the maximum allowed size of 1,048,576 bytes.'));
+  await A.edit((d) => { d.weight.goal = 60; }, 2000);
+  assert.match(A.store.cloud.error, /Dane są za duże/);
+
+  db.fail.push(fbError('unavailable', 'Failed to get document because the client is offline.'));
+  await A.edit((d) => { d.weight.goal = 61; }, 3000);
+  assert.match(A.store.cloud.error, /Brak internetu/);
+  assert.equal(db.tokenRefreshes, 0);
+
+  await A.edit((d) => { d.weight.goal = 62; }, 4000);
+  assert.equal(A.store.cloud.status, 'synced', 'po powrocie sieci zapis przechodzi');
+  assert.equal(A.store.cloud.error, '');
+});
+
 test('message() tłumaczy typowe błędy Firebase', () => {
   assert.match(message({ code: 'auth/unauthorized-domain' }), /Autoryzowane domeny/);
-  assert.match(message({ code: 'permission-denied' }), /reguły Firestore/);
+  assert.match(message({ code: 'permission-denied' }), /odmówiła dostępu/);
+  assert.match(message({ code: 'invalid-argument', message: 'Transaction too big. Decrease transaction size.' }), /za duże/);
+  assert.match(message({ code: 'unavailable' }), /Brak internetu/);
+  assert.match(message({ code: 'auth/network-request-failed' }), /Brak internetu/);
   assert.equal(message({ code: 'auth/popup-closed-by-user' }), '');
   assert.equal(message({ message: 'x' }), 'x');
   assert.equal(message(null), 'Wystąpił błąd synchronizacji.');

@@ -6,12 +6,24 @@ import { toDocs, fromDocs } from './sync.js';
 const FB_VERSION = '13.2.0';
 const PUSH_DELAY = 800;
 
+const isDenied = (e) => ((e && e.code) || '').includes('permission-denied');
+const isTooLarge = (e) => /exceeds the maximum|too large|too big|payload size/i.test((e && e.message) || '');
+const isOffline = (e) => /unavailable|network-request-failed|offline/i.test(((e && e.code) || '') + ' ' + ((e && e.message) || ''));
+
+/** Komunikat dla użytkownika — konkretny dla najczęstszych przyczyn. */
 export function message(e) {
   const code = (e && e.code) || '';
   if (code.includes('unauthorized-domain')) return 'Dodaj adres tej strony w Firebase → Authentication → Ustawienia → Autoryzowane domeny.';
-  if (code.includes('permission-denied')) return 'Baza odrzuciła zapis — sprawdź reguły Firestore (plik firestore.rules).';
   if (code.includes('popup-closed')) return '';
+  if (isDenied(e)) return 'Baza odmówiła dostępu. Wyloguj się i zaloguj ponownie; jeśli to nie pomoże, sprawdź reguły Firestore (backend/firestore.rules).';
+  if (isTooLarge(e)) return 'Dane są za duże, żeby zapisać je w chmurze (np. duże zdjęcie profilu). Zmniejsz zdjęcie albo usuń stare wpisy — lokalnie wszystko jest zapisane.';
+  if (isOffline(e)) return 'Brak internetu — zmiany są zapisane w tej przeglądarce i wyślą się po połączeniu.';
   return (e && e.message) || 'Wystąpił błąd synchronizacji.';
+}
+
+/** Dokładna przyczyna błędu w konsoli (do diagnozy). */
+export function logError(where, e) {
+  console.error(`[Planer] ${where}:`, (e && e.code) || '(bez kodu)', (e && e.message) || '', e);
 }
 
 /**
@@ -31,7 +43,7 @@ export async function connectCloud(store, cfg, opts = {}) {
   try {
     sdk = await (opts.sdk || loadSdk)();
   } catch (e) {
-    console.error(e);
+    logError('ładowanie Firebase SDK', e);
     status('error', 'Nie udało się połączyć z Firebase (brak internetu?). Dane zapisują się lokalnie.');
     return null;
   }
@@ -45,6 +57,19 @@ export async function connectCloud(store, cfg, opts = {}) {
 
   const sections = (u) => fs.collection(db, 'users', u.uid, 'sections');
 
+  /**
+   * Gdy baza odmówi dostępu, odświeża token logowania i próbuje jeszcze raz
+   * (pomaga, gdy sesja wygasła albo „zepsuła się”). Drugi błąd idzie dalej.
+   */
+  async function withAuthRetry(where, fn) {
+    try { return await fn(); } catch (e) {
+      if (!isDenied(e) || !a.currentUser) throw e;
+      logError(`${where} — odmowa dostępu, odświeżam logowanie i ponawiam`, e);
+      await a.currentUser.getIdToken(true);
+      return fn();
+    }
+  }
+
   async function push() {
     const user = store.cloud.user;
     if (!user) return;
@@ -54,13 +79,15 @@ export async function connectCloud(store, cfg, opts = {}) {
     if (!changed.length && !removed.length) { status('synced'); return; }
     try {
       status('saving');
-      const batch = fs.writeBatch(db);
-      for (const id of changed) batch.set(fs.doc(sections(user), id), { json: docs[id], updatedAt: store.data.updatedAt || 0 });
-      for (const id of removed) batch.delete(fs.doc(sections(user), id));
-      await batch.commit();
+      await withAuthRetry('zapis', () => {
+        const batch = fs.writeBatch(db);
+        for (const id of changed) batch.set(fs.doc(sections(user), id), { json: docs[id], updatedAt: store.data.updatedAt || 0 });
+        for (const id of removed) batch.delete(fs.doc(sections(user), id));
+        return batch.commit();
+      });
       pushed = docs;
       status('synced', '');
-    } catch (e) { status('error', message(e)); }
+    } catch (e) { logError('zapis', e); status('error', message(e)); }
   }
   const schedule = () => { if (!store.cloud.user) return; clear(timer); timer = set(push, PUSH_DELAY); };
   store.afterSave = schedule;
@@ -80,7 +107,7 @@ export async function connectCloud(store, cfg, opts = {}) {
     store.cloud.user = user ? { uid: user.uid, email: user.email || '', name: user.displayName || '', photo: user.photoURL || '' } : null;
     if (!user) { status('signedout'); return; }
     try {
-      const docs = readDocs(await fs.getDocs(sections(user)));
+      const docs = readDocs(await withAuthRetry('odczyt', () => fs.getDocs(sections(user))));
       let needPush;
       if (Object.keys(docs).length) {
         if (!store.data.updatedAt) { // nic tu jeszcze nie zapisano — bierzemy dane z chmury w całości
@@ -90,7 +117,7 @@ export async function connectCloud(store, cfg, opts = {}) {
           needPush = false;
         } else needPush = receive(docs);
       } else {
-        const legacy = await fs.getDoc(fs.doc(db, 'users', user.uid));
+        const legacy = await withAuthRetry('odczyt starego dokumentu', () => fs.getDoc(fs.doc(db, 'users', user.uid)));
         const old = legacy.exists() ? legacy.data() : null;
         if (old && old.data) {
           const data = JSON.parse(old.data);
@@ -104,15 +131,15 @@ export async function connectCloud(store, cfg, opts = {}) {
         const incoming = readDocs(snap);
         if (Object.keys(incoming).every((id) => incoming[id] === pushed[id]) && Object.keys(pushed).every((id) => id in incoming)) return;
         if (receive(incoming)) schedule();
-      });
-    } catch (e) { status('error', message(e)); }
+      }, (e) => { logError('nasłuch zmian', e); status('error', message(e)); });
+    } catch (e) { logError('logowanie / pierwszy odczyt', e); status('error', message(e)); }
   }
 
   store.signIn = async () => {
     const provider = new auth.GoogleAuthProvider();
     try { await auth.signInWithPopup(a, provider); } catch (e) {
       if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')) await auth.signInWithRedirect(a, provider);
-      else status(store.cloud.status, message(e));
+      else { if (message(e)) logError('logowanie', e); status(store.cloud.status, message(e)); }
     }
   };
   store.signOut = async () => { await auth.signOut(a); };
